@@ -1,0 +1,150 @@
+{
+  "train_keys": [
+    "set00/V000",
+    "set00/V001",
+    "set00/V002",
+    "set00/V003",
+    "set00/V004",
+    "set00/V005",
+    "set00/V006",
+    "set00/V007",
+    "set00/V008",
+    "set01/V000",
+    "set01/V001",
+    "set01/V002",
+    "set01/V003",
+    "set01/V004",
+    "set01/V005",
+    "set02/V000",
+    "set02/V001",
+    "set02/V002",
+    "set02/V003",
+    "set02/V004",
+    "set03/V000",
+    "set03/V001",
+    "set04/V000",
+    "set04/V001",
+    "set05/V000"
+  ],
+  "development_keys": [
+    "set07/V002",
+    "set08/V000",
+    "set08/V001",
+    "set08/V002"
+  ],
+  "holdout_keys": [
+    "set06/V000",
+    "set06/V001",
+    "set06/V002",
+    "set06/V003",
+    "set06/V004",
+    "set07/V000",
+    "set07/V001",
+    "set09/V000",
+    "set10/V000",
+    "set10/V001",
+    "set11/V000",
+    "set11/V001"
+  ],
+  "usable_frames": {
+    "train": 6733,
+    "development": 1309,
+    "holdout": 4863
+  },
+  "selected_task1_checkpoint": "/root/autodl-tmp/EVIF/evif_runs/task1_e2vid_full_seed123/task1_final_epoch83.pth",
+  "selected_task1_sha256": "4832ebd7b54971e9763e5720f039c206314822586c2d3b1b129790f29636eaab",
+  "selected_task1_epoch": 83,
+  "selected_task1_known_training_keys": [
+    "set00/V000",
+    "set00/V001",
+    "set00/V002",
+    "set00/V003",
+    "set00/V004",
+    "set00/V005",
+    "set00/V006",
+    "set00/V007",
+    "set00/V008",
+    "set01/V000",
+    "set01/V001",
+    "set01/V002",
+    "set01/V003",
+    "set01/V004",
+    "set01/V005",
+    "set02/V000",
+    "set02/V001",
+    "set02/V002",
+    "set02/V003",
+    "set02/V004",
+    "set03/V000",
+    "set03/V001",
+    "set04/V000",
+    "set04/V001",
+    "set05/V000"
+  ],
+  "selected_task1_logged_validation_keys": [
+    "set00/V000",
+    "set00/V001",
+    "set00/V002",
+    "set00/V003",
+    "set00/V004",
+    "set00/V005",
+    "set00/V006",
+    "set00/V007",
+    "set00/V008",
+    "set01/V000",
+    "set01/V001",
+    "set01/V002",
+    "set01/V003",
+    "set01/V004",
+    "set01/V005",
+    "set02/V000",
+    "set02/V001",
+    "set02/V002",
+    "set02/V003",
+    "set02/V004",
+    "set03/V000",
+    "set03/V001",
+    "set04/V000",
+    "set04/V001",
+    "set05/V000"
+  ],
+  "selected_task1_holdout_disjoint": true,
+  "task1_validation_reuses_training": true,
+  "inherited_pretraining_coverage": "Not independently verified; known Task1 KAIST fine-tuning list audited only",
+  "historical_default32_training_test_overlap": [
+    "set06/V000",
+    "set06/V001",
+    "set06/V002",
+    "set06/V003",
+    "set06/V004",
+    "set07/V000",
+    "set07/V001"
+  ],
+  "exclusions": "Original four development sequences excluded from holdout; no proof of deleted historical usage",
+  "input_lists": {
+    "train_evt.txt": {
+      "sha256": "d0a13b9f24f86f867e9f7669e067492def377e15c43ac65739a002049d40930f",
+      "path": "/root/autodl-tmp/EVIF/evif_runs/s1_20261027/splits/train_evt.txt"
+    },
+    "train_deblur.txt": {
+      "sha256": "a618dfc04ce70d8584efeb4f8793fd0a67ee04429a0a818b4859850a9455e029",
+      "path": "/root/autodl-tmp/EVIF/evif_runs/s1_20261027/splits/train_deblur.txt"
+    },
+    "development_evt.txt": {
+      "sha256": "2256c76a1130dfff8d324b07a3a94338a78b5bfc1b085ad1948102fed62b093e",
+      "path": "/root/autodl-tmp/EVIF/evif_runs/s1_20261027/splits/development_evt.txt"
+    },
+    "development_deblur.txt": {
+      "sha256": "06862ec2e55b59cd0d57d48d209175d171a04c47ff70dbd506245a313f102a51",
+      "path": "/root/autodl-tmp/EVIF/evif_runs/s1_20261027/splits/development_deblur.txt"
+    },
+    "holdout_evt.txt": {
+      "sha256": "8ca77da305c753e23832254e6ec480b7a66106c7e0ed3589fbf620ad0547d8bd",
+      "path": "/root/autodl-tmp/EVIF/evif_runs/s1_20261027/splits/holdout_evt.txt"
+    },
+    "holdout_deblur.txt": {
+      "sha256": "7fd4682a21c191e50a174848f864c02de96c39e5b7ea839b09b2d61fe8e1c536",
+      "path": "/root/autodl-tmp/EVIF/evif_runs/s1_20261027/splits/holdout_deblur.txt"
+    }
+  }
+}

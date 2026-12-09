@@ -1,0 +1,18 @@
+# Non-PyTorch runtime dependencies for LACE.
+# Install CUDA 12.8 PyTorch wheels FIRST so pip does not overwrite GPU wheels:
+#   pip install torch==2.11.0 torchvision==0.26.0 torchaudio==2.11.0 --index-url https://download.pytorch.org/whl/cu128
+
+numpy>=1.26.0
+scipy>=1.11.0
+pandas>=2.0.0
+h5py>=3.10.0
+opencv-python-headless>=4.8.0
+scikit-image>=0.22.0
+matplotlib>=3.8.0
+tqdm>=4.66.0
+einops>=0.7.0
+timm>=0.9.0
+info-nce-pytorch>=0.1.4
+ipython>=8.0.0
+huggingface_hub>=0.25.0
+tensorboard>=2.15.0

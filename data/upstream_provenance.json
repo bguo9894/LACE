@@ -1,0 +1,10 @@
+{
+  "selected_checkpoint": "stage2/task2_efnet_deblur_ep240_seed123.pth",
+  "selected_checkpoint_sha256": "019f0b9c27026936e5738c45c905b4789fe9b5e55f0eacb7aa86fcd13710a4a6",
+  "completed_epochs": 240,
+  "planned_epochs": 240,
+  "fingerprint": "5e56ac799ce5c2799037ee983c20671bd94949e307103ce22529d5bb85d629c3",
+  "split_audit_sha256": "b964ecb527a6ef8851065de843fa44d34f8f61a21f891fbcf78e20ff5365b344",
+  "precision": "bf16",
+  "screening_only": false
+}

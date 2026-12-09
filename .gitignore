@@ -1,0 +1,22 @@
+# Checkpoints & data binaries
+*.pth
+*.pth.tar
+*.ckpt
+*.safetensors
+*.h5
+*.hdf5
+
+# Materialized local configs, splits, and experiment outputs
+configs_local/
+data/splits_local/
+runs/
+outputs/
+*.log
+
+# Python / OS artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.DS_Store

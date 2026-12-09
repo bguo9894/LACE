@@ -1,0 +1,141 @@
+{
+  "name": "__JOB_NAME__",
+  "n_gpu": 1,
+  "arch": {
+    "type": "Full_rebuttal_attention_model",
+    "args": {
+      "unet_kwargs": {
+        "num_bins": 10,
+        "skip_type": "concat",
+        "recurrent_block_type": "convlstm",
+        "num_encoders": 3,
+        "base_num_channels": 32,
+        "num_residual_blocks": 2,
+        "use_upsample_conv": true,
+        "norm": "none",
+        "num_output_channels": 3,
+        "kernel_size": 3,
+        "EFNet_args": {
+          "wf": 64,
+          "fuse_before_downsample": true,
+          "in_chn": 3,
+          "ev_chn": 10
+        }
+      }
+    }
+  },
+  "data_loader": {
+    "type": "HDF5DataLoader",
+    "args": {
+      "data_file": "__SPLITS_DIR__/train_evt.txt",
+      "data_file_deblur": "__SPLITS_DIR__/train_deblur.txt",
+      "batch_size": 1,
+      "shuffle": true,
+      "num_workers": 2,
+      "pin_memory": true,
+      "dataset_kwargs": {
+        "noise_kwargs": {
+          "noise_std": 0.001,
+          "noise_fraction": 1.0
+        },
+        "hot_pixel_kwargs": {
+          "hot_pixel_std": 0.1,
+          "max_hot_pixel_fraction": 0.001
+        },
+        "transforms": {
+          "RandomFlip": {}
+        },
+        "num_bins": 5,
+        "history_size": 20,
+        "dt": 0.05,
+        "skip_size": 15,
+        "combined_voxel_channels": false,
+        "crop_size": 256
+      },
+      "prefetch_factor": 1
+    }
+  },
+  "valid_data_loader": {
+    "type": "HDF5DataLoader",
+    "args": {
+      "data_file": "__SPLITS_DIR__/__VALID_SPLIT___evt.txt",
+      "data_file_deblur": "__SPLITS_DIR__/__VALID_SPLIT___deblur.txt",
+      "batch_size": 1,
+      "shuffle": false,
+      "num_workers": 2,
+      "pin_memory": true,
+      "dataset_kwargs": {
+        "transforms": {},
+        "num_bins": 5,
+        "history_size": 20,
+        "dt": 0.05,
+        "skip_size": 15,
+        "combined_voxel_channels": false
+      },
+      "prefetch_factor": 1
+    }
+  },
+  "optimizer": {
+    "type": "AdamW",
+    "args": {
+      "lr": 0.0002,
+      "weight_decay": 0.0001,
+      "betas": [
+        0.9,
+        0.99
+      ]
+    }
+  },
+  "loss_ftns": {
+    "seafusion_loss": {
+      "weight": 1.0
+    }
+  },
+  "lr_scheduler": {
+    "type": "CosineAnnealingLR",
+    "args": {
+      "T_max": 10000000,
+      "eta_min": 1e-07
+    }
+  },
+  "trainer": {
+    "epochs": 80,
+    "save_dir": "__RUNS_ROOT__/formal/__JOB_NAME__",
+    "save_period": 10,
+    "val_period": 10,
+    "verbosity": 2,
+    "monitor": "min val_loss",
+    "num_previews": 4,
+    "val_num_previews": 8,
+    "tensorboard": false
+  },
+  "safe_training": {
+    "task": 3,
+    "role": "formal",
+    "seed": "__SEED__",
+    "precision": "fp32",
+    "grad_scaler": false,
+    "cudnn_tf32": false,
+    "matmul_tf32": false,
+    "cpu_threads": 4,
+    "split_audit": "__SPLIT_AUDIT__",
+    "log_every": 10,
+    "checkpoint_steps": 200,
+    "trace_inputs": false,
+    "initialization": {
+      "kind": "task3_from_task2",
+      "checkpoint": "__CHECKPOINTS_ROOT__/stage2/task2_efnet_deblur_ep240_seed123.pth",
+      "sha256": "019f0b9c27026936e5738c45c905b4789fe9b5e55f0eacb7aa86fcd13710a4a6",
+      "provenance": "__UPSTREAM_PROVENANCE__"
+    },
+    "lattice_diagnostics": true,
+    "experiment_protocol": {
+      "id": "aaai_camera_ready80_v1",
+      "primary_checkpoint_epoch": 80,
+      "validation_period": 10,
+      "evaluation_sampling_seed": 123,
+      "core_jobs": 27,
+      "sensitivity_jobs": 5
+    }
+  }
+}

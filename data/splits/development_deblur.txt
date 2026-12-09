@@ -1,0 +1,4 @@
+infrare_deblur_h5_dataset_with_vis_gt_blur_newnew_thin_copy/set07/LWIR_V002/data.h5
+infrare_deblur_h5_dataset_with_vis_gt_blur_newnew_thin_copy/set08/LWIR_V000/data.h5
+infrare_deblur_h5_dataset_with_vis_gt_blur_newnew_thin_copy/set08/LWIR_V001/data.h5
+infrare_deblur_h5_dataset_with_vis_gt_blur_newnew_thin_copy/set08/LWIR_V002/data.h5
