@@ -3,7 +3,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Models on HF](https://img.shields.io/badge/HuggingFace-Models%20(29)-yellow.svg)](https://huggingface.co/bguo9894/LACE)
 
-Official code and pretrained models for **Lattice-Aware Evidence Fusion for Robust Event-Based Visible-Infrared Perception** (AAAI 2027 Camera-Ready).
+Official code and pretrained models for **Lattice-Aware Evidence Fusion for Robust Event-Based Visible-Infrared Perception** (AAAI 2027).
 
 **Authors**: Bingrui Guo<sup>1</sup>, Hanwen Liang<sup>2</sup>, Wenxuan Liu<sup>1</sup>, Zhaofei Yu<sup>1,*</sup>, Tiejun Huang<sup>1</sup>  
 <sup>1</sup>Peking University &nbsp;&nbsp; <sup>2</sup>Wuhan University of Technology &nbsp;&nbsp; (*Corresponding author)
