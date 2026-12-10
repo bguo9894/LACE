@@ -17,6 +17,12 @@ from .ref_EFNet_arch import EFNet
 from .evif_arch import ConvEncoder, ConvDecoder, DepthwiseSeparableConv, FusionTransformers, MI_Minimization_reg, MI_Maximization_reg
 
 class LatticeFusionBlock(nn.Module):
+    """Scale-specific LACE Fusion Block and consistency regularizer.
+
+    Implements Section "Methodology" -> "LACE Fusion Block", Eqs. (6)-(19), and
+    Section "Methodology" -> "Lattice-Inspired Consistency Regularization", Eqs. (21)-(27).
+    """
+
     def __init__(
             self,
             channels,
@@ -36,15 +42,19 @@ class LatticeFusionBlock(nn.Module):
         self.reliability_floor = reliability_floor
         self.meet_weight = meet_weight
         self.join_weight = join_weight
+        # Eq. (6): 1x1 convolutions before sigmoid for Bounded Evidence Projection E_m^s.
         self.inf_evidence = nn.Conv2d(channels, channels, kernel_size=1, bias=True)
         self.vis_evidence = nn.Conv2d(channels, channels, kernel_size=1, bias=True)
+        # Eqs. (7)-(8): Two-layer Joint Spatial Gating head (3x3 + ReLU -> 1x1 + Sigmoid).
         self.reliability = nn.Sequential(
             nn.Conv2d(2 * channels, channels, kernel_size=3, padding=1, bias=True),
             nn.ReLU(inplace=True),
             nn.Conv2d(channels, 2, kernel_size=1, bias=True),
             nn.Sigmoid()
         )
+        # Eq. (8): Initialize output gate logits bias b_{r,1x1}^s (2.0 in proposed LACE).
         nn.init.constant_(self.reliability[2].bias, reliability_bias)
+        # Eq. (19): Scale-level branch merge M_s([J_tilde^s; C_tilde^s]).
         self.merge = nn.Sequential(
             DepthwiseSeparableConv(2 * channels, channels),
             nn.ReLU(inplace=True),
@@ -52,12 +62,29 @@ class LatticeFusionBlock(nn.Module):
         )
 
     def soft_meet(self, x, y):
+        """Shifted Soft Meet operator (x /\\_tau y); Section "Methodology" -> "LACE Fusion Block", Eq. (10).
+
+        Symmetric by construction (Eq. (12)), bounded inwardly within min(x, y) + tau/2
+        (Eq. (13)), and exactly idempotent (x /\\_tau x = x, Eq. (14)).
+        """
         return 0.5 * (x + y - torch.sqrt((x - y) ** 2 + self.tau ** 2) + self.tau)
 
     def soft_join(self, x, y):
+        """Shifted Soft Join operator (x \\/_tau y); Section "Methodology" -> "LACE Fusion Block", Eq. (11).
+
+        Symmetric by construction (Eq. (12)), bounded inwardly within [max(x, y) - tau/2, max(x, y)]
+        (Eq. (13)), and exactly idempotent (x \\/_tau x = x, Eq. (14)).
+        """
         return 0.5 * (x + y + torch.sqrt((x - y) ** 2 + self.tau ** 2) - self.tau)
 
     def lattice_regularization(self, inf_e, vis_e, inf_r, vis_r, common, joined):
+        """Per-scale lattice consistency loss L_lat^s; Section "Methodology" -> "Lattice-Inspired Consistency Regularization", Eqs. (21)-(27).
+
+        Note: By Eq. (14), `idempotency` is identically zero with zero optimization gradient
+        and is kept inline for compatibility; active penalties are absorption (Eq. (24) over Pi
+        in Eq. (23)), boundedness (Eq. (25)), and partial-order consistency (Eq. (26)).
+        """
+        # Eq. (14): Read-only idempotency check (zero value and zero gradient by construction).
         inf_self_meet = self.soft_meet(inf_e, inf_e)
         vis_self_meet = self.soft_meet(vis_e, vis_e)
         inf_self_join = self.soft_join(inf_e, inf_e)
@@ -69,47 +96,63 @@ class LatticeFusionBlock(nn.Module):
             F.l1_loss(inf_self_join, inf_e) +
             F.l1_loss(vis_self_join, vis_e)
         )
+        # Eq. (24): Absorption residual L_abs^s evaluated in both modality orders Pi (Eq. (23), d_1 in Eq. (21)).
         absorption = (
             F.l1_loss(self.soft_meet(inf_e, self.soft_join(inf_e, vis_e)), inf_e) +
             F.l1_loss(self.soft_join(inf_e, self.soft_meet(inf_e, vis_e)), inf_e) +
             F.l1_loss(self.soft_meet(vis_e, self.soft_join(vis_e, inf_e)), vis_e) +
             F.l1_loss(self.soft_join(vis_e, self.soft_meet(vis_e, inf_e)), vis_e)
         )
+        # Eq. (25): Boundedness residual L_bnd^s using positive hinge average r(.) (Eq. (22)).
         boundedness = (
             F.relu(common - inf_e).mean() +
             F.relu(common - vis_e).mean() +
             F.relu(inf_r - joined).mean() +
             F.relu(vis_r - joined).mean()
         )
+        # Eq. (26): Partial-order consistency L_ord^s = r(C^s - J^s).
         partial_order = F.relu(common - joined).mean()
+        # Eq. (27): Sum to per-scale L_lat^s = L_abs^s + L_bnd^s + L_ord^s.
         return idempotency + absorption + boundedness + partial_order
 
     def forward(self, inf_feat, vis_feat):
+        """Forward pass of one scale-specific LACE Fusion Block (Eqs. (6)-(19), (27))."""
+        # Eq. (6): Bounded Evidence Projection E_m^s in (0, 1).
         inf_e = torch.sigmoid(self.inf_evidence(inf_feat))
         vis_e = torch.sigmoid(self.vis_evidence(vis_feat))
+        # Eqs. (7)-(8): Joint Spatial Gating raw responses Q_ir^s, Q_vis^s.
         rel = self.reliability(torch.cat((inf_feat, vis_feat), dim=1))
         rel_inf = rel[:, 0:1, :, :]
         rel_vis = rel[:, 1:2, :, :]
+        # Eq. (9): Apply floor rho so R_m^s = rho + (1 - rho) * Q_m^s.
         if self.reliability_floor > 0.0:
             rel_inf = self.reliability_floor + (1.0 - self.reliability_floor) * rel_inf
             rel_vis = self.reliability_floor + (1.0 - self.reliability_floor) * rel_vis
+        # Section "Experiments" -> "Ablation Studies and Analysis" (Table 3, w/o Rel.): fix R_m^s = 1.
         if not self.use_reliability:
             rel_inf = torch.ones_like(rel_inf)
             rel_vis = torch.ones_like(rel_vis)
 
+        # Eq. (15): Gated modality evidence E_bar_m^s = E_m^s * R_m^s.
         inf_r = inf_e * rel_inf
         vis_r = vis_e * rel_vis
+        # Eq. (16): Soft Meet (Common Evidence) C^s.
         common = self.soft_meet(inf_e, vis_e) * self.soft_meet(rel_inf, rel_vis)
+        # Eq. (17): Soft Join (Reliable Union Evidence) J^s.
         joined = self.soft_join(inf_r, vis_r)
+        # Compute L_lat^s before optional branch zeroing in w/o C and w/o J ablations (Table 3).
         lattice_loss = self.lattice_regularization(
             inf_e, vis_e, inf_r, vis_r, common, joined
         )
+        # Section "Experiments" -> "Ablation Studies and Analysis" (Table 3, w/o C / w/o J).
         if not self.use_meet:
             common = torch.zeros_like(common)
         if not self.use_join:
             joined = torch.zeros_like(joined)
+        # Eq. (18): Branch scaling C_tilde^s = lambda_C * C^s, J_tilde^s = lambda_J * J^s (default 1.0).
         common = self.meet_weight * common
         joined = self.join_weight * joined
+        # Eq. (19): Scale fusion M_s([J_tilde^s; C_tilde^s]).
         fused = self.merge(torch.cat((joined, common), dim=1))
 
         diagnostics = {
@@ -860,6 +903,14 @@ class Full_fusion_model(BaseModel):
 
 
 class ExperimentalFusionModel(Full_fusion_model):
+    """Base wrapper replacing EVIF's final transformer/MI fusion stage.
+
+    Reuses EVIF's frozen Event Reconstruction (Eq. (3)), frozen Event-Guided IR Deblurring
+    (Eq. (4)), and trainable Cross-Task Feature Alignment (Eq. (5)) over S=3 scales (8, 16, 32
+    channels), then applies a per-scale `fusion_block_cls` and decodes via Eq. (20) to
+    implement Eq. (2) (`Section "Methodology"`).
+    """
+
     fusion_block_cls = None
 
     def __init__(self, unet_kwargs):
@@ -869,6 +920,7 @@ class ExperimentalFusionModel(Full_fusion_model):
             self.experimental_fusion_blocks.append(self.fusion_block_cls(dim))
 
     def fusion_trainable_modules(self):
+        """Return only trainable Task 3 modules (`Section "Methodology" -> "Training Objective"`)."""
         return [
             self.fusion_enc_vis,
             self.fusion_enc_inf,
@@ -879,6 +931,7 @@ class ExperimentalFusionModel(Full_fusion_model):
         ]
 
     def _fuse_features(self, output_dict):
+        """Fuse three aligned feature scales and decode `I_fuse` via `D_fuse` (Eq. (20))."""
         f_fused = []
         for i, block in enumerate(self.experimental_fusion_blocks):
             f_fused.append(block(output_dict['evif_feat_inf'][i], output_dict['evif_feat_vis'][i]))
@@ -886,17 +939,22 @@ class ExperimentalFusionModel(Full_fusion_model):
         return output_dict
 
     def forward(self, blur, deblur_evt_bin, rec_history_evt_bins, rec_prev_history_evt_bins):
+        """Full Task 3 forward mapping (Eq. (2)) with frozen upstream extraction + custom fusion."""
         output_dict = self._extract_evif_features(blur, deblur_evt_bin, rec_history_evt_bins, rec_prev_history_evt_bins)
         return self._fuse_features(output_dict)
 
 
 class Full_lattice_fusion_model(ExperimentalFusionModel):
-    """
-    Experimental replacement for EVIF MI fusion using reliability-weighted soft meet/join.
+    """LACE fusion model replacing EVIF's MI fusion with multi-scale `LatticeFusionBlock`.
+
+    Applies `LatticeFusionBlock` across all S=3 aligned scales (`Section "Methodology" ->
+    "LACE Fusion Block"`, Eqs. (6)-(19)), aggregates `L_lat` (Eq. (27)), and decodes via
+    `Multi-Scale Fusion Decoder` (Eq. (20)).
     """
     fusion_block_cls = LatticeFusionBlock
 
     def _fuse_features(self, output_dict):
+        """Run multi-scale LACE blocks, decode `I_fuse` (Eq. (20)), average `L_lat` (Eq. (27)), and export maps."""
         f_fused = []
         meet_feats = []
         join_feats = []
@@ -917,8 +975,11 @@ class Full_lattice_fusion_model(ExperimentalFusionModel):
             reliability_inf.append(diagnostics['reliability_inf'])
             reliability_vis.append(diagnostics['reliability_vis'])
 
+        # Eq. (20): Single-channel fusion decoder output I_fuse (no internal sigmoid or clipping).
         output_dict['fused_img'] = self.fusion_dec(f_fused)
+        # Eq. (27): Scale-averaged active lattice consistency loss L_lat = (1/S) * sum_s L_lat^s.
         output_dict['lattice_loss'] = lattice_loss / float(len(self.experimental_fusion_blocks))
+        # Expose per-scale spatial diagnostics (C^s, J^s, E_m^s, R_m^s) for corruption/gate audits.
         output_dict['meet_feats'] = meet_feats
         output_dict['join_feats'] = join_feats
         output_dict['evidence_ir'] = evidence_inf
@@ -929,9 +990,11 @@ class Full_lattice_fusion_model(ExperimentalFusionModel):
 
 
 class Full_lattice_calibrated_fusion_model(Full_lattice_fusion_model):
-    """
-    LACE-v2 with conservative reliability gates.
-    Reliability starts near trust-both and cannot collapse below a fixed floor.
+    """Proposed Calibrated LACE model (`Section "Methodology" -> "LACE Fusion Block"`, Eqs. (8)-(11)).
+
+    Configures `reliability_floor` rho=0.70 (Eq. (9)), `reliability_bias` b_{r,1x1}^s=2.0 (Eq. (8)),
+    and `tau=1e-3` (Eqs. (10)-(11)). Used with `lattice_regularization_loss` weight 0.001 (Eq. (30))
+    in Main Result, Robustness Overview, and Table 3 (`LACE`).
     """
     def __init__(self, unet_kwargs):
         super(Full_lattice_fusion_model, self).__init__(unet_kwargs)
@@ -943,7 +1006,11 @@ class Full_lattice_calibrated_fusion_model(Full_lattice_fusion_model):
 
 
 class Full_lattice_calibrated_no_reliability_fusion_model(Full_lattice_fusion_model):
-    """LACE-v2 ablation that removes only reliability weighting."""
+    """Calibrated LACE ablation (`w/o Rel.`, Tables 2-3; `Section "Experiments" -> "Ablation Studies and Analysis"`).
+
+    Fixes spatial gates to R_m^s = 1 via `use_reliability=False` while keeping `tau=1e-3` and
+    `reliability_bias=2.0` unchanged from the proposed LACE configuration.
+    """
     def __init__(self, unet_kwargs):
         super(Full_lattice_fusion_model, self).__init__(unet_kwargs)
         self.experimental_fusion_blocks = nn.ModuleList()
@@ -959,7 +1026,11 @@ class Full_lattice_calibrated_no_reliability_fusion_model(Full_lattice_fusion_mo
 
 
 class Full_lattice_calibrated_no_meet_fusion_model(Full_lattice_fusion_model):
-    """LACE-v2 ablation that removes only the common-evidence meet branch."""
+    """Calibrated LACE ablation (`w/o C`, Table 3; `Section "Experiments" -> "Ablation Studies and Analysis"`).
+
+    Zeros the Common Evidence branch C^s after L_lat computation via `use_meet=False` while
+    retaining `reliability_floor=0.7` and `reliability_bias=2.0`.
+    """
     def __init__(self, unet_kwargs):
         super(Full_lattice_fusion_model, self).__init__(unet_kwargs)
         self.experimental_fusion_blocks = nn.ModuleList()
@@ -975,7 +1046,11 @@ class Full_lattice_calibrated_no_meet_fusion_model(Full_lattice_fusion_model):
 
 
 class Full_lattice_calibrated_no_join_fusion_model(Full_lattice_fusion_model):
-    """LACE-v2 ablation that removes only the complementary-evidence join branch."""
+    """Calibrated LACE ablation (`w/o J`, Table 3; `Section "Experiments" -> "Ablation Studies and Analysis"`).
+
+    Zeros the Reliable Union Evidence branch J^s after L_lat computation via `use_join=False` while
+    retaining `reliability_floor=0.7` and `reliability_bias=2.0`.
+    """
     def __init__(self, unet_kwargs):
         super(Full_lattice_fusion_model, self).__init__(unet_kwargs)
         self.experimental_fusion_blocks = nn.ModuleList()

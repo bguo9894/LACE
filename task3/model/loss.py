@@ -504,17 +504,30 @@ class club_learn_loss():
 
 
 class seafusion_loss():
+    """Weighted SeaFusion intensity + anisotropic Sobel gradient preservation loss L_fuse.
+
+    Implements Section "Methodology" -> "Training Objective", Eqs. (28)-(29) (Tang et al., 2022).
+    """
+
     def __init__(self, weight=1.0):
         self.loss = Fusionloss()
         self.weight = weight
-        
+
     def __call__(self, image_vis,image_ir,image_fuse):
+        """Return `weight * L_fuse` (Eqs. (28)-(29))."""
         return self.weight * self.loss(image_vis,image_ir,image_fuse)
 
 
 class lattice_regularization_loss():
+    """Scalar-weighted active lattice consistency loss (`weight * L_lat`).
+
+    Implements Section "Methodology" -> "Training Objective", Eq. (30), scaling L_lat from
+    Eq. (27). Main LACE runs use `weight=0.001`; `w/o L_lat` (Table 3) sets `weight=0.0`.
+    """
+
     def __init__(self, weight=1.0):
         self.weight = weight
 
     def __call__(self, lattice_loss):
+        """Return `weight * L_lat` (Eq. (30))."""
         return self.weight * lattice_loss
